@@ -189,9 +189,9 @@ exports.uploadFile = async (req, res) => {
     }
 };
 
-exports.getAllGroups = async (req, res) => {
+exports.getAllGroups = async (req, res) => { //fetchGroups()
     try {
-        const groups = await req.user.getGroups({ joinTableAttributes: ['isAdmin'] });
+        const groups = await req.user.getGroups({ joinTableAttributes: ['isAdmin'] });  //while you are looking through the GroupMember table to find all the groups for this user, please also grab the value from the isAdmin column for each of those connections and include it in the results
         res.json(groups);
     } catch (err) {
         console.error('Error fetching groups:', err);

@@ -23,3 +23,22 @@ router.post('/:groupId/upload', authenticate, upload.single('file'), groupContro
 router.get('/', authenticate, groupController.getAllGroups);
 
 module.exports = router;
+
+
+
+// req.file={
+//   "fieldname": "file",
+//   "originalname": "my-photo.jpg",
+//   "encoding": "7bit",
+//   "mimetype": "image/jpeg",
+//   "size": 234567,
+//   "bucket": "your-s3-bucket-name",
+//   "key": "1689302400000-my-photo.jpg",
+//   "acl": "public-read",
+//   "contentType": "image/jpeg",
+//   "storageClass": "STANDARD",
+//   "serverSideEncryption": null,
+//   "metadata": null,
+//   "location": "https://your-s3-bucket-name.s3.amazonaws.com/1689302400000-my-photo.jpg",
+//   "etag": "\"8b1a9953c4611296a827abf8c47804d7\""
+// }

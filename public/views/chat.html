@@ -14,7 +14,7 @@
 
     <div class="group-selector">
         <select id="group-select" onchange="fetchGroupMessages()">
-            <option value="">Select a Group</option>
+            <!-- <option value="">Select a Group</option> -->
         </select>
         <button onclick="createGroup()">Create Group</button>
     </div>
@@ -31,7 +31,7 @@
 
     <div class="group-actions">
         <button onclick="addUserByMobile()">Add User</button>
-        <button onclick="makeUserAdmin()">Make Admin</button>
+        <button id="make-admin-btn" onclick="makeUserAdmin()" hidden>Make Admin</button>
         <button onclick="removeUserFromGroup()">Remove User</button>
         <button id="refresh-btn" onclick="refreshChat()">Refresh</button>
     </div>

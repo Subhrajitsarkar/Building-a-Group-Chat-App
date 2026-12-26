@@ -12,6 +12,6 @@ router.post('/signup', userController.signup);
 router.post('/login', userController.login);
 
 // Search users
-router.get('/search', authenticate, userController.search);
+// router.get('/search', authenticate, userController.search);
 
 module.exports = router;

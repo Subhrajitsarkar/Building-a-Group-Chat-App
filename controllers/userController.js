@@ -53,21 +53,21 @@ exports.login = async (req, res) => {
 };
 
 
-exports.search = async (req, res) => {
-    try {
-        const { query } = req.query;
-        if (!query) return res.status(400).json({ message: 'Search query is required' });
+// exports.search = async (req, res) => {
+//     try {
+//         const { query } = req.query;
+//         if (!query) return res.status(400).json({ message: 'Search query is required' });
 
-        const users = await User.findAll({
-            where: {
-                [Sequelize.Op.or]: ['name', 'email', 'number'].map(field => ({
-                    [field]: { [Sequelize.Op.like]: `%${query}%` }
-                }))
-            }
-        });
-        res.json(users);
-    } catch (err) {
-        console.error('Error searching users:', err);
-        res.status(500).json({ message: 'Error searching users' });
-    }
-};
+//         const users = await User.findAll({
+//             where: {
+//                 [Sequelize.Op.or]: ['name', 'email', 'number'].map(field => ({
+//                     [field]: { [Sequelize.Op.like]: `%${query}%` }
+//                 }))
+//             }
+//         });
+//         res.json(users);
+//     } catch (err) {
+//         console.error('Error searching users:', err);
+//         res.status(500).json({ message: 'Error searching users' });
+//     }
+// };

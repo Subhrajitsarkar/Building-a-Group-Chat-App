@@ -34,15 +34,15 @@ app.use(cors());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Database Relationships
-User.hasMany(Chat);
-Chat.belongsTo(User);
+// User.hasMany(Chat);
+// Chat.belongsTo(User);
 User.belongsToMany(Group, { through: GroupMember });
 Group.belongsToMany(User, { through: GroupMember });
 Group.hasMany(GroupChat);
 GroupChat.belongsTo(Group);
 GroupChat.belongsTo(User);
 
-// Make Socket.IO instance accessible to controllers
+// Make Socket.IO instance accessible to routes, middleware, controllers
 app.set('io', io);
 
 // Socket.IO Authentication Middleware
@@ -97,7 +97,7 @@ app.use('/group', groupRoutes);
 app.use('/chat', chatRoutes);
 
 // Sync Database and Start Server
-sequelize.sync({ alter: true })
+sequelize.sync()
     .then(() => {
         server.listen(3000, () => console.log('Server running on port 3000'));
     })

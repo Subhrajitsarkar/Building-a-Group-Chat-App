@@ -4,7 +4,11 @@ let chatMessages = [];
 let selectedGroup = null;
 let selectedGroupIsAdmin = false;
 
-// Initialize Socket.IO client using the token from localStorage.
+function updateMakeAdminButtonVisibility() {
+    document.getElementById('make-admin-btn').hidden = !selectedGroupIsAdmin;
+}
+
+// Initialize Socket.IO client using the token from localStorage & passing it in auth obj.
 const socket = io('http://localhost:3000', {
     auth: { token: localStorage.getItem('token') }
 });
@@ -33,30 +37,64 @@ function loadMessagesFromLocalStorage(groupId) {
 // Fetch groups the user belongs to.
 async function fetchGroups() {
     try {
+        // 1. Fetch your groups from the server
         const response = await axios.get('http://localhost:3000/group');
         const groups = response.data;
+        //[
+        // {
+        //   "id": 1,
+        //   "name": "Project Discussion",
+        //   "groupMember": {
+        //     "isAdmin": true   }
+        //  }....
+        // ]
+
+        // 2. Reset the <select> and add the “Select a Group” placeholder
         const groupSelect = document.getElementById('group-select');
         groupSelect.innerHTML = `<option value="">Select a Group</option>`;
+
+        // 3. For each group, create an <option> with its id, name, and admin flag
         groups.forEach(group => {
             const option = document.createElement('option');
             option.value = group.id;
             option.textContent = group.name;
-            // Assume join table info is available as group.groupMember.
-            option.dataset.isAdmin = group.groupMember ? group.groupMember.isAdmin : false;
+            // Store whether the current user is admin in that group
+            option.dataset.isAdmin = group.groupMember?.isAdmin || false;
             groupSelect.appendChild(option);
         });
-        // Restore previously selected group, if any.
+
+        // <div class="group-selector">
+        //     <select id="group-select" onchange="fetchGroupMessages()">
+        //         <option value="">Select a Group</option>
+        //         <option value="1" data-is-admin="true">Project Alpha</option>
+        //         <option value="2" data-is-admin="false">General Discussion</option>
+        //     </select>
+        //     <button onclick="createGroup()">Create Group</button>
+        // </div>
+
+
+        // 4. See if the user had a “lastSelectedGroup” in localStorage
         const lastSelectedGroup = localStorage.getItem('selectedGroup');
-        if (lastSelectedGroup && groups.find(g => g.id == lastSelectedGroup)) {
+        //    If it still exists in this fresh list, re‑select it…
+        if (lastSelectedGroup && groups.some(g => g.id == lastSelectedGroup)) {
             groupSelect.value = lastSelectedGroup;
             selectedGroup = parseInt(lastSelectedGroup, 10);
-            const selectedOption = document.querySelector(`#group-select option[value="${lastSelectedGroup}"]`);
-            selectedGroupIsAdmin = selectedOption ? selectedOption.dataset.isAdmin === 'true' : false;
+            //     And restore its isAdmin flag
+            const selectedOption = groupSelect.querySelector(
+                `option[value="${lastSelectedGroup}"]`
+            );
+            selectedGroupIsAdmin = selectedOption.dataset.isAdmin === 'true';//checking
+            updateMakeAdminButtonVisibility();
+            //    Finally, load that group’s messages
             await fetchGroupMessages();
         } else {
+            //    Otherwise, clear any stale selection
             localStorage.removeItem('selectedGroup');
             selectedGroup = null;
+            selectedGroupIsAdmin = false;
+            updateMakeAdminButtonVisibility();
         }
+
     } catch (err) {
         console.error('Error fetching groups:', err);
     }
@@ -65,27 +103,41 @@ async function fetchGroups() {
 // Fetch messages for the currently selected group.
 async function fetchGroupMessages() {
     try {
+        // 1. Read the selected group ID from the dropdown
         const groupId = document.getElementById('group-select').value;
-        if (!groupId) return;
+        if (!groupId) return;                 // No group → nothing to fetch
+
+        // 2. Update globals and localStorage
         selectedGroup = parseInt(groupId, 10);
         localStorage.setItem('selectedGroup', selectedGroup);
-        const selectedOption = document.querySelector(`#group-select option[value="${groupId}"]`);
-        selectedGroupIsAdmin = selectedOption ? selectedOption.dataset.isAdmin === 'true' : false;
-        // Join the Socket.IO room for this group.
+        const selectedOption = document.querySelector(
+            `#group-select option[value="${groupId}"]`
+        );
+        selectedGroupIsAdmin = selectedOption.dataset.isAdmin === 'true';
+        updateMakeAdminButtonVisibility();
+
+
         socket.emit('join-group', String(selectedGroup));
-        // Fetch messages from the server.
-        const response = await axios.get(`http://localhost:3000/group/${selectedGroup}/messages`);
+
+        // 4. Fetch the past messages for that group
+        const response = await axios.get(
+            `http://localhost:3000/group/${selectedGroup}/messages`
+        );
+        // 5. Normalize each message into our client‐side format,,  //array of obj
         const messages = response.data.map(msg => ({
             id: msg.id,
             message: msg.message,
-            user: msg.user ? msg.user.name : 'Unknown',
+            user: msg.user?.name || 'Unknown',
             userId: msg.userId,
             createdAt: msg.createdAt,
             fileUrl: msg.fileUrl
         }));
+
+        // 6. Store them in the global array, cache the last 10, and render
         chatMessages = messages;
         saveMessagesToLocalStorage(chatMessages, groupId);
         displayChat();
+
     } catch (err) {
         console.error('Error fetching group messages:', err);
     }
@@ -93,11 +145,35 @@ async function fetchGroupMessages() {
 
 // Render chat messages on screen.
 function displayChat() {
+    // A. Get and clear the container
     const messagesContainer = document.getElementById('messages');
     messagesContainer.innerHTML = '';
+    // B. Figure out the current user’s numeric ID
     const currentUserId = localStorage.getItem('userId')
         ? parseInt(localStorage.getItem('userId'), 10)
         : null;
+
+    // <div class="chat-message my-message">  Example 1: A message from the current user
+    //     <div class="message-user">Subhrajit</div>
+    //     <div>Hello world!</div>
+    //     <div class="message-time">10:45:15 AM</div>
+    // </div>
+
+    // <div class="chat-message other-message"> Example 2: A message from another user with an image
+    //     <div class="message-user">Alice</div>
+    //     <div>Here is the new logo design.</div>
+    //     <div><img src="https://your-bucket.s3.amazonaws.com/logo.png" alt="Image" style="max-width:200px;"></div>
+    //     <div class="message-time">10:46:02 AM</div>
+    // </div>
+
+    // <div class="chat-message other-message">  Example 3: A message from another user with a non-image file
+    //     <div class="message-user">Bob</div>
+    //     <div>Please review this document.</div>
+    //     <div><a href="https://your-bucket.s3.amazonaws.com/report.pdf" target="_blank">Download File</a></div>
+    //     <div class="message-time">10:47:30 AM</div>
+    // </div>
+
+    // C. Loop through each message and build its HTML
     chatMessages.forEach(msg => {
         const messageDiv = document.createElement('div');
         const isCurrentUser = msg.userId === currentUserId;
@@ -105,7 +181,7 @@ function displayChat() {
         let html = `<div class="message-user">${msg.user || 'Unknown'}</div>`;
         if (msg.message) { html += `<div>${msg.message}</div>`; }
         if (msg.fileUrl) {
-            if (/\.(jpg|jpeg|png|gif)$/i.test(msg.fileUrl)) {
+            if (/\.(jpg|jpeg|png|gif)(\?.*)?$/i.test(msg.fileUrl)) {
                 html += `<div><img src="${msg.fileUrl}" alt="Image" style="max-width:200px;"></div>`;
             } else {
                 html += `<div><a href="${msg.fileUrl}" target="_blank">Download File</a></div>`;
@@ -138,9 +214,7 @@ async function sendChat(event) {
             const formData = new FormData();
             formData.append('file', file);
             formData.append('caption', message);
-            await axios.post(`http://localhost:3000/group/${selectedGroup}/upload`, formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
+            await axios.post(`http://localhost:3000/group/${selectedGroup}/upload`, formData);
         } else {
             await axios.post(`http://localhost:3000/group/${selectedGroup}/message`, { message });
         }
@@ -294,6 +368,10 @@ document.getElementById('group-select').addEventListener('change', async () => {
         selectedGroupIsAdmin = selectedOption ? selectedOption.dataset.isAdmin === 'true' : false;
         localStorage.setItem('selectedGroup', selectedGroup);
         await fetchGroupMessages();
+    } else {
+        selectedGroup = null;
+        selectedGroupIsAdmin = false;
+        updateMakeAdminButtonVisibility();
     }
 });
 
