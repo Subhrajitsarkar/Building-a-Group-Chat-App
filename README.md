@@ -19,6 +19,6 @@ Node.js, Express, MySQL, Sequelize, Socket.IO, HTML, CSS, JavaScript, JWT, and A
 
 1. Install Node.js and MySQL, then create a database named `chat`.
 2. Add your database credentials in `utils/database.js` if needed.
-3. Copy `.env.example` to `.env` and add your JWT secret and AWS credentials.
+3. Create a `.env` file and add your JWT secret and AWS credentials.
 4. Run `npm install`, then `npm start`.
 5. Open `http://localhost:3000`.
